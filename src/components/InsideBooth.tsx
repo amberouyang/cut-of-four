@@ -405,14 +405,16 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
             </button>
           )}
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-2.5 flex flex-col items-center gap-1.5">
             <span className="font-hand text-2xl font-bold">pick a filter</span>
-            {FILTERS.map((f) => (
-              <button key={f.id} onClick={() => setFilter(f)}
-                className={`ink-sm px-3 py-1.5 text-left transition hover:-rotate-1 ${filter.id === f.id ? 'bg-pink-mid' : 'bg-white'}`}>
-                <span className="block text-sm font-bold leading-tight">{f.name}</span>
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {FILTERS.map((f) => (
+                <button key={f.id} onClick={() => setFilter(f)}
+                  className={`ink-sm px-3 py-1.5 text-left transition hover:-rotate-1 ${filter.id === f.id ? 'bg-pink-mid' : 'bg-white'}`}>
+                  <span className="block text-sm font-bold leading-tight">{f.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
