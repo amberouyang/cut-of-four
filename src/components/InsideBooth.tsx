@@ -274,7 +274,6 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
                 <button key={f.id} onClick={() => selectFrame(f.id)}
                   className={`ink-sm px-3 py-2 text-left transition hover:-rotate-1 ${frame === f.id ? 'bg-pink-mid' : 'bg-white'}`}>
                   <span className="block text-[15px] font-bold leading-tight">{f.name}</span>
-                  <span className="block text-xs opacity-60">{f.note}</span>
                 </button>
               ))}
             </div>
@@ -350,7 +349,6 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
               <button key={f.id} onClick={() => selectFrame(f.id)}
                 className={`ink-sm px-3 py-1.5 text-left transition hover:-rotate-1 ${frame === f.id ? 'bg-pink-mid' : 'bg-white'}`}>
                 <span className="block text-sm font-bold leading-tight">{f.name}</span>
-                <span className="block text-[11px] opacity-60">{f.note}</span>
               </button>
             ))}
           </div>
