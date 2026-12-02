@@ -1,33 +1,32 @@
 export interface FilterPreset {
   id: string
   name: string
-  note: string
   css: string
 }
 
 export const FILTERS: FilterPreset[] = [
   {
-    id: 'douyin', name: 'peachy glow', note: 'soft pink',
+    id: 'douyin', name: 'peachy glow',
     css: 'brightness(1.12) contrast(0.95) saturate(1.1) drop-shadow(0 0 8px rgba(255,192,203,0.3))',
   },
   {
-    id: 'bw', name: 'old film', note: 'black and white',
+    id: 'bw', name: 'old film',
     css: 'grayscale(1) contrast(1.25) brightness(0.95)',
   },
   {
-    id: 'disposable', name: 'sunny film', note: 'warm disposable',
+    id: 'disposable', name: 'sunny film',
     css: 'sepia(0.25) saturate(1.2) contrast(1.08) brightness(1.05)',
   },
   {
-    id: 'cyber', name: 'night flash', note: 'cool glow',
+    id: 'cyber', name: 'night flash',
     css: 'contrast(1.2) brightness(1.1) hue-rotate(190deg) saturate(0.9)',
   },
   {
-    id: 'matte', name: 'soft matte', note: 'muted tones',
+    id: 'matte', name: 'soft matte',
     css: 'contrast(1.05) saturate(0.85) brightness(1.02)',
   },
   {
-    id: 'none', name: 'no filter', note: 'as you are',
+    id: 'none', name: 'no filter',
     css: 'none',
   },
 ]

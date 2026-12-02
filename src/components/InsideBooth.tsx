@@ -411,7 +411,6 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
               <button key={f.id} onClick={() => setFilter(f)}
                 className={`ink-sm px-3 py-1.5 text-left transition hover:-rotate-1 ${filter.id === f.id ? 'bg-pink-mid' : 'bg-white'}`}>
                 <span className="block text-sm font-bold leading-tight">{f.name}</span>
-                <span className="block text-[11px] opacity-60">{f.note}</span>
               </button>
             ))}
           </div>
