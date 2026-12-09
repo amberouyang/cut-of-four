@@ -27,12 +27,12 @@ export default function PhotoAlbum({ photos, onBack, onDelete, onOpenBook, onTog
         <HeartDoodle size={24} />
       </div>
       <p className="mt-1 max-w-md text-center text-sm opacity-60">
-        every photo you take lands here, saved in your browser on this device only ♡
+        every photo you take lands here, saved in your browser on this device only
         <br />tap ☆ on a photo to show it in the cover's featured strips
       </p>
       <button onClick={onOpenBook}
         className="ink-sm mt-4 bg-pink-mid px-5 py-2 font-bold transition hover:-rotate-1">
-        open your scrapbook ♡
+        open your scrapbook
       </button>
 
       {photos.length === 0 ? (
