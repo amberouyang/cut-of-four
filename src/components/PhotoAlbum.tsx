@@ -1,5 +1,5 @@
 import type { AlbumPhoto } from '../utils/album'
-import { Bow, HeartDoodle } from './doodles'
+import { Bow } from './doodles'
 
 function downloadPhoto(photo: AlbumPhoto) {
   const a = document.createElement('a')
@@ -24,7 +24,6 @@ export default function PhotoAlbum({ photos, onBack, onDelete, onOpenBook, onTog
       <div className="flex items-center gap-2">
         <Bow size={30} className="-rotate-12" />
         <h2 className="font-hand text-4xl font-bold">your photo shelf</h2>
-        <HeartDoodle size={24} />
       </div>
       <p className="mt-1 max-w-md text-center text-sm opacity-60">
         every photo you take lands here, saved in your browser on this device only
