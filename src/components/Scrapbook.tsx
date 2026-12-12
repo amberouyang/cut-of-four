@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { HeartDoodle } from './doodles'
 import DraggablePhoto, { type PlacedPhoto } from './DraggablePhoto'
 import DraggableDecor, { type PlacedDecor } from './DraggableDecor'
 import DecorVisual from './DecorVisual'
@@ -128,10 +127,7 @@ export default function Scrapbook({ photos, placed, onPlacedChange, decor, onDec
 
   return (
     <div className="flex w-full flex-col items-center">
-      <div className="flex items-center gap-2">
-        <h2 className="font-hand text-4xl font-bold">your scrapbook</h2>
-        <HeartDoodle size={24} />
-      </div>
+      <h2 className="font-hand text-4xl font-bold">your scrapbook</h2>
       <p className="mt-1 max-w-md text-center text-sm opacity-60">
         tap a page to pick it, then tap a photo or a decoration to stick it on ♡
       </p>
