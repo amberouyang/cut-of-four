@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bow, HeartDoodle } from './doodles'
+import { HeartDoodle } from './doodles'
 import DraggablePhoto, { type PlacedPhoto } from './DraggablePhoto'
 import DraggableDecor, { type PlacedDecor } from './DraggableDecor'
 import DecorVisual from './DecorVisual'
@@ -129,7 +129,6 @@ export default function Scrapbook({ photos, placed, onPlacedChange, decor, onDec
   return (
     <div className="flex w-full flex-col items-center">
       <div className="flex items-center gap-2">
-        <Bow size={30} className="-rotate-12" />
         <h2 className="font-hand text-4xl font-bold">your scrapbook</h2>
         <HeartDoodle size={24} />
       </div>
