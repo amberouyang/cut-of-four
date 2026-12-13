@@ -58,7 +58,7 @@ export const DEFAULT_TEXTS: FrameTexts = {
   stripHeader: 'To be in love, to touch with a light hand',
   stripFooter: 'Love is Blooming',
   idName: '', idClass: '', idSchool: '', idSign: '',
-  songTitle: 'your favorite song', songArtist: 'cut of four ♡',
+  songTitle: 'your favorite song', songArtist: 'cut of four',
   igUser: 'your.name', igCaption: '',
 }
 
