@@ -24,9 +24,6 @@ export const STICKERS: StickerDef[] = [
   { id: 'd-sparkle', label: 'sparkle', kind: 'doodle', content: 'sparkle' },
   { id: 'd-star', label: 'star', kind: 'doodle', content: 'star' },
   // cute emojis
-  { id: 'e-cat', label: 'cat', kind: 'emoji', content: '🐱' },
-  { id: 'e-bunny', label: 'bunny', kind: 'emoji', content: '🐰' },
-  { id: 'e-blush', label: 'blush', kind: 'emoji', content: '🌸' },
   { id: 'e-sparkles', label: 'sparkles', kind: 'emoji', content: '✨' },
   { id: 'e-bow', label: 'ribbon', kind: 'emoji', content: '🎀' },
   { id: 'e-heart', label: 'heart', kind: 'emoji', content: '💖' },
