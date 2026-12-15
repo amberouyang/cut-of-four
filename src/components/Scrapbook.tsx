@@ -97,7 +97,7 @@ export default function Scrapbook({ photos, placed, onPlacedChange, decor, onDec
         {items.length === 0 && decors.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
             <div>
-              <p className="font-hand text-3xl font-bold text-pink-deep/50">a blank page ♡</p>
+              <p className="font-hand text-3xl font-bold text-pink-deep/50">a blank page</p>
               <p className="mt-1 text-sm font-bold text-ink/35">tap this page, then tap a photo or decoration below</p>
             </div>
           </div>
