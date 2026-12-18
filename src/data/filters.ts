@@ -30,20 +30,3 @@ export const FILTERS: FilterPreset[] = [
     css: 'none',
   },
 ]
-
-/** Soft-skin blur amount from a 0–100 slider. Empty string when off. */
-export function softSkinCss(amount: number): string {
-  if (amount <= 0) return ''
-  const t = Math.min(100, amount) / 100
-  const blur = (0.2 + t * 1.1).toFixed(2)
-  const brightness = (1 + t * 0.08).toFixed(3)
-  const contrast = (1 - t * 0.12).toFixed(3)
-  const saturate = (1 - t * 0.04).toFixed(3)
-  return `blur(${blur}px) brightness(${brightness}) contrast(${contrast}) saturate(${saturate})`
-}
-
-/** Stack a color filter with the soft-skin slider. */
-export function liveFilterCss(base: string, softSkin: number): string {
-  const parts = [base !== 'none' ? base : '', softSkinCss(softSkin)].filter(Boolean)
-  return parts.length ? parts.join(' ') : 'none'
-}

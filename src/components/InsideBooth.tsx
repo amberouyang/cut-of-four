@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { captureFrame, useWebcam } from '../hooks/useWebcam'
-import { FILTERS, liveFilterCss } from '../data/filters'
+import { FILTERS } from '../data/filters'
+import { drawSoftSkinPreview } from '../utils/softSkin'
 import { FRAMES, type FrameId } from '../data/frames'
 import FramePreview, { DEFAULT_TEXTS, type FrameTexts } from './FramePreview'
 import StickerDrawer from './StickerDrawer'
@@ -22,8 +23,11 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
   const cam = useWebcam()
   const [filter, setFilter] = useState(FILTERS[0])
   // soft skin stacks on top of whatever filter you pick (0 = off, 100 = strongest)
+  // it softens skin-looking pixels only, not the whole frame
   const [softSkin, setSoftSkin] = useState(0)
-  const filterCss = liveFilterCss(filter.css, softSkin)
+  const softSkinRef = useRef(softSkin)
+  softSkinRef.current = softSkin
+  const softPreviewRef = useRef<HTMLCanvasElement | null>(null)
   const [frame, setFrame] = useState<FrameId>('strip')
   const [countdown, setCountdown] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
@@ -105,9 +109,30 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
     for (const n of [3, 2, 1]) { setCountdown(n); await sleep(880) }
     setCountdown(null)
   }
+  // live soft-skin preview: draw the camera onto a canvas and blur skin tones only
+  const softSkinOn = softSkin > 0
+  useEffect(() => {
+    if (cam.status !== 'on' || !softSkinOn || view !== 'shoot') return
+    const canvas = softPreviewRef.current
+    if (!canvas) return
+    canvas.width = 640
+    canvas.height = 480
+    let raf = 0
+    let alive = true
+    const tick = () => {
+      if (!alive) return
+      const video = cam.videoRef.current
+      if (video && video.videoWidth) drawSoftSkinPreview(video, canvas, softSkinRef.current)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { alive = false; cancelAnimationFrame(raf) }
+  }, [cam.status, softSkinOn, view])
+
   function snapInto(index: number): boolean {
     if (!cam.videoRef.current) return false
-    const shot = captureFrame(cam.videoRef.current)
+    // bake soft skin into the frame photo; color filters stay as CSS so you can still switch them
+    const shot = captureFrame(cam.videoRef.current, 'none', softSkin)
     if (!shot) return false
     const previous = allPhotos[frame][index]
     if (previous) setUndoStack((s) => [...s, { frame, index, photo: previous }])
@@ -115,8 +140,8 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
       ...prev,
       [frame]: prev[frame].map((p, i) => (i === index ? shot : p)),
     }))
-    // the shelf copy keeps the filter + soft skin you shot with; the frame keeps the plain shot so filters can still change
-    const shelfShot = captureFrame(cam.videoRef.current, filterCss) ?? shot
+    // shelf copy keeps the color filter + soft skin you shot with
+    const shelfShot = captureFrame(cam.videoRef.current, filter.css, softSkin) ?? shot
     saveToAlbum(shelfShot).then((saved) => setAlbumPhotos((prev) => [saved, ...prev])).catch(() => {})
     setFlash(true); window.setTimeout(() => setFlash(false), 480)
     return true
@@ -210,7 +235,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
           {/* ── the finished frame ── */}
           <div className="flex flex-col items-center">
             <div className="relative" ref={frameRef} onPointerDown={() => setSelectedStickerId(null)}>
-              <FramePreview frame={frame} photos={photos} filterCss={filterCss} onClearSlot={clearSlot} texts={texts}
+              <FramePreview frame={frame} photos={photos} filterCss={filter.css} onClearSlot={clearSlot} texts={texts}
                 selectedSlot={selectedSlot}
                 onSelectSlot={(i) => setSelectedSlot((cur) => (cur === i ? null : i))} />
               {stickers.map((s) => (
@@ -364,8 +389,11 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
           <div className="ink ink-shadow w-full max-w-[560px] bg-white p-2.5">
             <div className="ink-sm relative aspect-[4/3] max-h-[min(50vh,420px)] w-full overflow-hidden bg-blush lg:max-h-[min(52vh,440px)]">
               <video ref={cam.videoRef} autoPlay playsInline muted
-                className="-scale-x-100 h-full w-full object-cover transition-[filter] duration-300"
-                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: filterCss }} />
+                className={`-scale-x-100 h-full w-full object-cover transition-[filter] duration-300 ${softSkin > 0 ? 'pointer-events-none absolute inset-0 opacity-0' : ''}`}
+                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: softSkin > 0 ? undefined : filter.css }} />
+              <canvas ref={softPreviewRef}
+                className="h-full w-full object-cover transition-[filter] duration-300"
+                style={{ display: cam.status === 'on' && softSkin > 0 ? 'block' : 'none', filter: filter.css }} />
               {cam.status !== 'on' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
                   <p className="max-w-xs text-base leading-snug">
@@ -443,7 +471,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
             return (
               <div className={`relative mt-1 ${box.box}`}>
                 <div className={`absolute left-1/2 top-0 origin-top -translate-x-1/2 ${box.scale}`}>
-                  <FramePreview frame={frame} photos={photos} filterCss={filterCss} onClearSlot={clearSlot} texts={texts}
+                  <FramePreview frame={frame} photos={photos} filterCss={filter.css} onClearSlot={clearSlot} texts={texts}
                     selectedSlot={selectedSlot}
                     onSelectSlot={(i) => setSelectedSlot((cur) => (cur === i ? null : i))} />
                 </div>
