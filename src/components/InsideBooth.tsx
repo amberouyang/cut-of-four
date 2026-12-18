@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { captureFrame, useWebcam } from '../hooks/useWebcam'
 import { FILTERS } from '../data/filters'
-import { ensureFaceLandmarker } from '../utils/faceLandmarker'
+import { ensureFaceLandmarker, faceLandmarkerError, peekFaceLandmarker } from '../utils/faceLandmarker'
 import { drawSoftSkinPreview } from '../utils/softSkin'
 import { FRAMES, type FrameId } from '../data/frames'
 import FramePreview, { DEFAULT_TEXTS, type FrameTexts } from './FramePreview'
@@ -29,6 +29,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
   const softSkinRef = useRef(softSkin)
   softSkinRef.current = softSkin
   const softPreviewRef = useRef<HTMLCanvasElement | null>(null)
+  const [softSkinStatus, setSoftSkinStatus] = useState('')
   const [frame, setFrame] = useState<FrameId>('strip')
   const [countdown, setCountdown] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
@@ -113,8 +114,15 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
   // always preview through the same canvas so sliding soft skin only changes blur, not color
   const softSkinOn = softSkin > 0
   useEffect(() => {
-    if (!softSkinOn) return
-    void ensureFaceLandmarker()
+    if (!softSkinOn) {
+      setSoftSkinStatus('')
+      return
+    }
+    setSoftSkinStatus('loading face model…')
+    void ensureFaceLandmarker().then((lm) => {
+      if (!lm) setSoftSkinStatus(faceLandmarkerError() || 'face model failed')
+      else setSoftSkinStatus('look at the camera')
+    })
   }, [softSkinOn])
   useEffect(() => {
     if (cam.status !== 'on' || view !== 'shoot') return
@@ -124,11 +132,22 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
     canvas.height = 480
     let raf = 0
     let alive = true
+    let lastHint = 0
     if (softSkinOn) void ensureFaceLandmarker()
     const tick = () => {
       if (!alive) return
       const video = cam.videoRef.current
-      if (video && video.videoWidth) drawSoftSkinPreview(video, canvas, softSkinRef.current)
+      const amount = softSkinRef.current
+      if (video && video.videoWidth) {
+        const found = drawSoftSkinPreview(video, canvas, amount)
+        // update the hint a few times a second so the label isn't noisy
+        if (amount > 0 && performance.now() - lastHint > 400) {
+          lastHint = performance.now()
+          if (!peekFaceLandmarker()) setSoftSkinStatus(faceLandmarkerError() || 'loading face model…')
+          else if (found) setSoftSkinStatus('face found · softening')
+          else setSoftSkinStatus('no face yet · move closer')
+        }
+      }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -459,6 +478,9 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
               <input id="soft-skin" type="range" min={0} max={100} value={softSkin}
                 onChange={(e) => setSoftSkin(Number(e.target.value))}
                 className="h-2 w-full cursor-pointer appearance-none rounded-full bg-pink-soft accent-pink-deep" />
+              {softSkin > 0 && softSkinStatus && (
+                <p className="text-xs opacity-60">{softSkinStatus}</p>
+              )}
             </div>
           </div>
         </div>

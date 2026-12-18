@@ -2,37 +2,45 @@ import { FaceLandmarker, FilesetResolver, type NormalizedLandmark } from '@media
 
 type Connection = { start: number; end: number }
 
-const WASM_ROOT = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm'
-const MODEL =
-  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.tflite'
+// Served from /public so GitHub Pages doesn't depend on Google storage at runtime
+const WASM_ROOT = `${import.meta.env.BASE_URL}mediapipe/wasm`
+const MODEL = `${import.meta.env.BASE_URL}models/face_landmarker.task`
 
 let landmarker: FaceLandmarker | null = null
 let loading: Promise<FaceLandmarker | null> | null = null
+let lastError = ''
+
+export function faceLandmarkerError() {
+  return lastError
+}
 
 /** Start loading the face model (safe to call more than once). */
 export function ensureFaceLandmarker(): Promise<FaceLandmarker | null> {
   if (landmarker) return Promise.resolve(landmarker)
   if (loading) return loading
+  lastError = ''
   loading = (async () => {
-    try {
+    const create = async (delegate: 'GPU' | 'CPU') => {
       const vision = await FilesetResolver.forVisionTasks(WASM_ROOT)
-      landmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
+      return FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL, delegate },
         runningMode: 'IMAGE',
         numFaces: 1,
+        minFaceDetectionConfidence: 0.3,
+        minFacePresenceConfidence: 0.3,
+        minTrackingConfidence: 0.3,
       })
+    }
+    try {
+      landmarker = await create('GPU')
       return landmarker
-    } catch {
-      // GPU can fail on some machines; try CPU once
+    } catch (gpuErr) {
       try {
-        const vision = await FilesetResolver.forVisionTasks(WASM_ROOT)
-        landmarker = await FaceLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' },
-          runningMode: 'IMAGE',
-          numFaces: 1,
-        })
+        landmarker = await create('CPU')
         return landmarker
-      } catch {
+      } catch (cpuErr) {
+        lastError = cpuErr instanceof Error ? cpuErr.message : 'face model failed to load'
+        console.warn('[soft skin] face model failed', gpuErr, cpuErr)
         loading = null
         return null
       }
@@ -85,7 +93,13 @@ function fillRegion(
  * Returns null when no face is found so soft skin won't touch the background.
  */
 export function buildFaceMask(canvas: HTMLCanvasElement, lm: FaceLandmarker): Uint8ClampedArray | null {
-  const result = lm.detect(canvas)
+  let result
+  try {
+    result = lm.detect(canvas)
+  } catch (e) {
+    console.warn('[soft skin] detect failed', e)
+    return null
+  }
   const landmarks = result.faceLandmarks[0]
   if (!landmarks?.length) return null
 
@@ -97,22 +111,21 @@ export function buildFaceMask(canvas: HTMLCanvasElement, lm: FaceLandmarker): Ui
   const ctx = mask.getContext('2d')!
   ctx.clearRect(0, 0, w, h)
   ctx.fillStyle = '#fff'
-  // slightly inflate the oval so cheeks near the edge still soften
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_FACE_OVAL, landmarks, w, h, 1.04)
+  // inflate a bit so cheeks near the edge still soften
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_FACE_OVAL, landmarks, w, h, 1.08)
 
-  // keep eyes and lips sharp
+  // keep eyes and lips sharper
   ctx.globalCompositeOperation = 'destination-out'
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, landmarks, w, h, 1.35)
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, landmarks, w, h, 1.35)
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LIPS, landmarks, w, h, 1.15)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, landmarks, w, h, 1.25)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, landmarks, w, h, 1.25)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LIPS, landmarks, w, h, 1.1)
   ctx.globalCompositeOperation = 'source-over'
 
-  // feather the edge so it doesn't look cut out
   const soft = document.createElement('canvas')
   soft.width = w
   soft.height = h
   const sctx = soft.getContext('2d')!
-  const feather = Math.max(4, Math.min(w, h) / 50)
+  const feather = Math.max(4, Math.min(w, h) / 45)
   sctx.filter = `blur(${feather.toFixed(1)}px)`
   sctx.drawImage(mask, 0, 0)
 
