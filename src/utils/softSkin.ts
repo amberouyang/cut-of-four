@@ -1,36 +1,29 @@
 /**
- * Soften skin-looking pixels by blending a blurred copy over them.
- * Eyes, hair, clothes, and background stay mostly sharp.
+ * Soften skin texture only inside a detected face.
+ * Color (hue + saturation) is left alone — only brightness detail is blurred.
  */
+import { buildFaceMask, peekFaceLandmarker } from './faceLandmarker'
 
-function skinWeight(r: number, g: number, b: number): number {
-  const y = 0.299 * r + 0.587 * g + 0.114 * b
-  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
-  const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
-  if (y < 45 || y > 245) return 0
-  // skip strong greens / blues (clothes, background)
-  if (b > r + 25 && b > g + 10) return 0
-  if (g > r + 20 && g > b + 10) return 0
-  const dCr = Math.abs(cr - 148)
-  const dCb = Math.abs(cb - 108)
-  if (dCr > 42 || dCb > 32) return 0
-  const score = 1 - Math.max(dCr / 42, dCb / 32)
-  // ease off on very dark pixels (lashes, brows, hair edges)
-  const yFactor = y < 80 ? (y - 45) / 35 : 1
-  return Math.max(0, Math.min(1, score * yFactor))
+function clamp(n: number) {
+  return n < 0 ? 0 : n > 255 ? 255 : n
 }
 
-/** Mutates `canvas` in place. `amount` is 0–100. */
+/** Mutates `canvas` in place. `amount` is 0–100. No face → no change. */
 export function applySoftSkin(canvas: HTMLCanvasElement, amount: number) {
   if (amount <= 0) return
+  const lm = peekFaceLandmarker()
+  if (!lm) return
+
+  const faceMask = buildFaceMask(canvas, lm)
+  if (!faceMask) return
+
   const t = Math.min(100, amount) / 100
   const w = canvas.width
   const h = canvas.height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return
 
-  // blur radius scales with size so 640 previews and 960 captures feel similar
-  const blurPx = Math.max(2, (Math.min(w, h) / 180) * (2 + t * 8))
+  const blurPx = Math.max(2, (Math.min(w, h) / 160) * (2 + t * 8))
   const blurred = document.createElement('canvas')
   blurred.width = w
   blurred.height = h
@@ -44,18 +37,27 @@ export function applySoftSkin(canvas: HTMLCanvasElement, amount: number) {
   const bd = soft.data
   const mix = 0.3 + t * 0.55
 
-  for (let i = 0; i < out.length; i += 4) {
-    const weight = skinWeight(out[i], out[i + 1], out[i + 2])
-    if (weight < 0.04) continue
-    const m = mix * weight
-    out[i] = out[i] * (1 - m) + bd[i] * m
-    out[i + 1] = out[i + 1] * (1 - m) + bd[i + 1] * m
-    out[i + 2] = out[i + 2] * (1 - m) + bd[i + 2] * m
+  for (let i = 0, p = 0; i < out.length; i += 4, p++) {
+    const face = faceMask[p] / 255
+    if (face < 0.04) continue
+    const m = mix * face
+    const r = out[i]
+    const g = out[i + 1]
+    const b = out[i + 2]
+    // Keep original Cb/Cr exactly; only soften Y (texture / blemishes)
+    const y = 0.299 * r + 0.587 * g + 0.114 * b
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    const blurY = 0.299 * bd[i] + 0.587 * bd[i + 1] + 0.114 * bd[i + 2]
+    const newY = y * (1 - m) + blurY * m
+    out[i] = clamp(newY + 1.402 * (cr - 128))
+    out[i + 1] = clamp(newY - 0.344136 * (cb - 128) - 0.714136 * (cr - 128))
+    out[i + 2] = clamp(newY + 1.772 * (cb - 128))
   }
   ctx.putImageData(orig, 0, 0)
 }
 
-/** Same 4:3 crop + mirror as captureFrame, then soft-skin for the live preview. */
+/** Same 4:3 crop + mirror as captureFrame. Soft skin is optional. */
 export function drawSoftSkinPreview(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
@@ -79,5 +81,5 @@ export function drawSoftSkinPreview(
   ctx.scale(-1, 1)
   ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
   ctx.setTransform(1, 0, 0, 1, 0, 0)
-  applySoftSkin(canvas, amount)
+  if (amount > 0) applySoftSkin(canvas, amount)
 }

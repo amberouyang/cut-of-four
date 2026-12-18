@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { captureFrame, useWebcam } from '../hooks/useWebcam'
 import { FILTERS } from '../data/filters'
+import { ensureFaceLandmarker } from '../utils/faceLandmarker'
 import { drawSoftSkinPreview } from '../utils/softSkin'
 import { FRAMES, type FrameId } from '../data/frames'
 import FramePreview, { DEFAULT_TEXTS, type FrameTexts } from './FramePreview'
@@ -109,16 +110,21 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
     for (const n of [3, 2, 1]) { setCountdown(n); await sleep(880) }
     setCountdown(null)
   }
-  // live soft-skin preview: draw the camera onto a canvas and blur skin tones only
+  // always preview through the same canvas so sliding soft skin only changes blur, not color
   const softSkinOn = softSkin > 0
   useEffect(() => {
-    if (cam.status !== 'on' || !softSkinOn || view !== 'shoot') return
+    if (!softSkinOn) return
+    void ensureFaceLandmarker()
+  }, [softSkinOn])
+  useEffect(() => {
+    if (cam.status !== 'on' || view !== 'shoot') return
     const canvas = softPreviewRef.current
     if (!canvas) return
     canvas.width = 640
     canvas.height = 480
     let raf = 0
     let alive = true
+    if (softSkinOn) void ensureFaceLandmarker()
     const tick = () => {
       if (!alive) return
       const video = cam.videoRef.current
@@ -389,11 +395,11 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
           <div className="ink ink-shadow w-full max-w-[560px] bg-white p-2.5">
             <div className="ink-sm relative aspect-[4/3] max-h-[min(50vh,420px)] w-full overflow-hidden bg-blush lg:max-h-[min(52vh,440px)]">
               <video ref={cam.videoRef} autoPlay playsInline muted
-                className={`-scale-x-100 h-full w-full object-cover transition-[filter] duration-300 ${softSkin > 0 ? 'pointer-events-none absolute inset-0 opacity-0' : ''}`}
-                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: softSkin > 0 ? undefined : filter.css }} />
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0"
+                style={{ display: cam.status === 'on' ? 'block' : 'none' }} />
               <canvas ref={softPreviewRef}
                 className="h-full w-full object-cover transition-[filter] duration-300"
-                style={{ display: cam.status === 'on' && softSkin > 0 ? 'block' : 'none', filter: filter.css }} />
+                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: filter.css }} />
               {cam.status !== 'on' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
                   <p className="max-w-xs text-base leading-snug">
