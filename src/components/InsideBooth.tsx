@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { captureFrame, useWebcam } from '../hooks/useWebcam'
-import { FILTERS } from '../data/filters'
+import { FILTERS, liveFilterCss } from '../data/filters'
 import { FRAMES, type FrameId } from '../data/frames'
 import FramePreview, { DEFAULT_TEXTS, type FrameTexts } from './FramePreview'
 import StickerDrawer from './StickerDrawer'
@@ -21,6 +21,9 @@ type View = 'shoot' | 'decorate' | 'album' | 'book'
 export default function InsideBooth({ onExit }: { onExit: () => void }) {
   const cam = useWebcam()
   const [filter, setFilter] = useState(FILTERS[0])
+  // soft skin stacks on top of whatever filter you pick (0 = off, 100 = strongest)
+  const [softSkin, setSoftSkin] = useState(0)
+  const filterCss = liveFilterCss(filter.css, softSkin)
   const [frame, setFrame] = useState<FrameId>('strip')
   const [countdown, setCountdown] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
@@ -112,8 +115,8 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
       ...prev,
       [frame]: prev[frame].map((p, i) => (i === index ? shot : p)),
     }))
-    // the shelf copy keeps the filter you shot with; the frame keeps the plain shot so filters can still change
-    const shelfShot = captureFrame(cam.videoRef.current, filter.css) ?? shot
+    // the shelf copy keeps the filter + soft skin you shot with; the frame keeps the plain shot so filters can still change
+    const shelfShot = captureFrame(cam.videoRef.current, filterCss) ?? shot
     saveToAlbum(shelfShot).then((saved) => setAlbumPhotos((prev) => [saved, ...prev])).catch(() => {})
     setFlash(true); window.setTimeout(() => setFlash(false), 480)
     return true
@@ -207,7 +210,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
           {/* ── the finished frame ── */}
           <div className="flex flex-col items-center">
             <div className="relative" ref={frameRef} onPointerDown={() => setSelectedStickerId(null)}>
-              <FramePreview frame={frame} photos={photos} filterCss={filter.css} onClearSlot={clearSlot} texts={texts}
+              <FramePreview frame={frame} photos={photos} filterCss={filterCss} onClearSlot={clearSlot} texts={texts}
                 selectedSlot={selectedSlot}
                 onSelectSlot={(i) => setSelectedSlot((cur) => (cur === i ? null : i))} />
               {stickers.map((s) => (
@@ -362,7 +365,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
             <div className="ink-sm relative aspect-[4/3] max-h-[min(50vh,420px)] w-full overflow-hidden bg-blush lg:max-h-[min(52vh,440px)]">
               <video ref={cam.videoRef} autoPlay playsInline muted
                 className="-scale-x-100 h-full w-full object-cover transition-[filter] duration-300"
-                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: filter.css }} />
+                style={{ display: cam.status === 'on' ? 'block' : 'none', filter: filterCss }} />
               {cam.status !== 'on' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
                   <p className="max-w-xs text-base leading-snug">
@@ -415,6 +418,14 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
                 </button>
               ))}
             </div>
+            <div className="mt-1.5 flex w-full max-w-[360px] flex-col items-center gap-1">
+              <label htmlFor="soft-skin" className="font-hand text-xl font-bold">
+                soft skin {softSkin > 0 ? softSkin : 'off'}
+              </label>
+              <input id="soft-skin" type="range" min={0} max={100} value={softSkin}
+                onChange={(e) => setSoftSkin(Number(e.target.value))}
+                className="h-2 w-full cursor-pointer appearance-none rounded-full bg-pink-soft accent-pink-deep" />
+            </div>
           </div>
         </div>
 
@@ -432,7 +443,7 @@ export default function InsideBooth({ onExit }: { onExit: () => void }) {
             return (
               <div className={`relative mt-1 ${box.box}`}>
                 <div className={`absolute left-1/2 top-0 origin-top -translate-x-1/2 ${box.scale}`}>
-                  <FramePreview frame={frame} photos={photos} filterCss={filter.css} onClearSlot={clearSlot} texts={texts}
+                  <FramePreview frame={frame} photos={photos} filterCss={filterCss} onClearSlot={clearSlot} texts={texts}
                     selectedSlot={selectedSlot}
                     onSelectSlot={(i) => setSelectedSlot((cur) => (cur === i ? null : i))} />
                 </div>
