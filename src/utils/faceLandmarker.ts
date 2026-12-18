@@ -111,21 +111,24 @@ export function buildFaceMask(canvas: HTMLCanvasElement, lm: FaceLandmarker): Ui
   const ctx = mask.getContext('2d')!
   ctx.clearRect(0, 0, w, h)
   ctx.fillStyle = '#fff'
-  // inflate a bit so cheeks near the edge still soften
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_FACE_OVAL, landmarks, w, h, 1.08)
+  // shrink inside the oval so blur stays on skin and doesn't spill past the face edge
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_FACE_OVAL, landmarks, w, h, 0.9)
 
-  // keep eyes and lips sharper
+  // keep eyes, brows, and lips sharp so the face doesn't turn into a flat mask
   ctx.globalCompositeOperation = 'destination-out'
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, landmarks, w, h, 1.25)
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, landmarks, w, h, 1.25)
-  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LIPS, landmarks, w, h, 1.1)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LEFT_EYE, landmarks, w, h, 1.4)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYE, landmarks, w, h, 1.4)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LEFT_EYEBROW, landmarks, w, h, 1.35)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_RIGHT_EYEBROW, landmarks, w, h, 1.35)
+  fillRegion(ctx, FaceLandmarker.FACE_LANDMARKS_LIPS, landmarks, w, h, 1.2)
   ctx.globalCompositeOperation = 'source-over'
 
+  // tiny feather only, so the silhouette stays crisp
   const soft = document.createElement('canvas')
   soft.width = w
   soft.height = h
   const sctx = soft.getContext('2d')!
-  const feather = Math.max(4, Math.min(w, h) / 45)
+  const feather = Math.max(1.5, Math.min(w, h) / 120)
   sctx.filter = `blur(${feather.toFixed(1)}px)`
   sctx.drawImage(mask, 0, 0)
 

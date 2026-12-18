@@ -1,7 +1,7 @@
 /**
- * Soften blemishes and wrinkles inside a detected face.
- * Uses a real blur on the face, then locks the face's overall color
- * so it doesn't drift orange or more saturated.
+ * Light skin softening inside a detected face.
+ * Only knocks down fine texture (blemishes / small wrinkles).
+ * Keeps nose, brows, and overall face shape.
  */
 import { buildFaceMask, peekFaceLandmarker } from './faceLandmarker'
 
@@ -24,8 +24,8 @@ export function applySoftSkin(canvas: HTMLCanvasElement, amount: number): boolea
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return false
 
-  // Stronger, bigger blur so pimples and fine wrinkles actually smooth out
-  const blurPx = Math.max(4, (Math.min(w, h) / 90) * (3 + t * 10))
+  // Small blur = texture only. Big blur was wiping out the nose and looking scary.
+  const blurPx = 1.2 + t * 2.8
   const blurred = document.createElement('canvas')
   blurred.width = w
   blurred.height = h
@@ -37,56 +37,31 @@ export function applySoftSkin(canvas: HTMLCanvasElement, amount: number): boolea
   const soft = bctx.getImageData(0, 0, w, h)
   const out = orig.data
   const bd = soft.data
-  const mix = 0.45 + t * 0.5
+  // Gentle mix even at 100 — still looks like you, just smoother
+  const mix = 0.18 + t * 0.32
 
-  let sumR = 0
-  let sumG = 0
-  let sumB = 0
-  let sumW = 0
-
+  let touched = false
   for (let i = 0, p = 0; i < out.length; i += 4, p++) {
     const face = faceMask[p] / 255
-    if (face < 0.04) continue
+    if (face < 0.05) continue
+    touched = true
     const m = mix * face
-    const r0 = out[i]
-    const g0 = out[i + 1]
-    const b0 = out[i + 2]
-    sumR += r0 * face
-    sumG += g0 * face
-    sumB += b0 * face
-    sumW += face
-    out[i] = r0 * (1 - m) + bd[i] * m
-    out[i + 1] = g0 * (1 - m) + bd[i + 1] * m
-    out[i + 2] = b0 * (1 - m) + bd[i + 2] * m
+    // Soften brightness detail only so color stays natural
+    const r = out[i]
+    const g = out[i + 1]
+    const b = out[i + 2]
+    const y = 0.299 * r + 0.587 * g + 0.114 * b
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    const blurY = 0.299 * bd[i] + 0.587 * bd[i + 1] + 0.114 * bd[i + 2]
+    // Pull only a little of the high-frequency bump toward the blur
+    const newY = y * (1 - m) + blurY * m
+    out[i] = clamp(newY + 1.402 * (cr - 128))
+    out[i + 1] = clamp(newY - 0.344136 * (cb - 128) - 0.714136 * (cr - 128))
+    out[i + 2] = clamp(newY + 1.772 * (cb - 128))
   }
 
-  if (sumW < 1) {
-    ctx.putImageData(orig, 0, 0)
-    return false
-  }
-
-  // Put the face's overall color back so blur can't warm or oversaturate it
-  let newR = 0
-  let newG = 0
-  let newB = 0
-  for (let i = 0, p = 0; i < out.length; i += 4, p++) {
-    const face = faceMask[p] / 255
-    if (face < 0.04) continue
-    newR += out[i] * face
-    newG += out[i + 1] * face
-    newB += out[i + 2] * face
-  }
-  const dR = sumR / sumW - newR / sumW
-  const dG = sumG / sumW - newG / sumW
-  const dB = sumB / sumW - newB / sumW
-  for (let i = 0, p = 0; i < out.length; i += 4, p++) {
-    const face = faceMask[p] / 255
-    if (face < 0.04) continue
-    out[i] = clamp(out[i] + dR * face)
-    out[i + 1] = clamp(out[i + 1] + dG * face)
-    out[i + 2] = clamp(out[i + 2] + dB * face)
-  }
-
+  if (!touched) return false
   ctx.putImageData(orig, 0, 0)
   return true
 }
