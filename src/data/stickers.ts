@@ -26,7 +26,6 @@ export const STICKERS: StickerDef[] = [
   // cute emojis
   { id: 'e-sparkles', label: 'sparkles', kind: 'emoji', content: '✨' },
   { id: 'e-bow', label: 'ribbon', kind: 'emoji', content: '🎀' },
-  { id: 'e-heart', label: 'heart', kind: 'emoji', content: '💖' },
   { id: 'e-bear', label: 'bear', kind: 'emoji', content: '🧸' },
   { id: 'e-berry', label: 'strawberry', kind: 'emoji', content: '🍓' },
   // text-y bits
