@@ -1,5 +1,4 @@
 import type { AlbumPhoto } from '../utils/album'
-import { Bow } from './doodles'
 
 function downloadPhoto(photo: AlbumPhoto) {
   const a = document.createElement('a')
@@ -21,10 +20,7 @@ export default function PhotoAlbum({ photos, onBack, onDelete, onOpenBook, onTog
 }) {
   return (
     <div className="flex w-full flex-col items-center">
-      <div className="flex items-center gap-2">
-        <Bow size={30} className="-rotate-12" />
-        <h2 className="font-hand text-4xl font-bold">your photo shelf</h2>
-      </div>
+      <h2 className="font-hand text-4xl font-bold">your photo shelf</h2>
       <p className="mt-1 max-w-md text-center text-sm opacity-60">
         every photo you take lands here, saved in your browser on this device only
         <br />tap ☆ on a photo to show it in the cover's featured strips
